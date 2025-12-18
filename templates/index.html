@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>🍆 GOONER CLICKER: THE COMPLETE SAGA 💦</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <style>
+        /* --- CORE --- */
+        body { 
+            background-color: #050505; color: #d1d1d1; font-family: 'Verdana', sans-serif; 
+            display: flex; height: 100vh; overflow: hidden; margin: 0; user-select: none;
+            background: radial-gradient(circle at center, #1a001a 0%, #000 100%);
+            cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="font-size:20px"><text y="18">🍆</text></svg>'), auto;
+        }
+        
+        .panel { padding: 15px; background: rgba(10,10,10,0.95); border-right: 2px solid #222; display: flex; flex-direction: column; z-index: 10; }
+        .left-panel, .right-panel { width: 22%; }
+        .center-panel { width: 56%; text-align: center; justify-content: center; align-items: center; position: relative; border-right: 2px solid #222; }
+        
+        h1 { color: #ff00ff; text-shadow: 0 0 15px #ff00ff; font-style: italic; font-size: 28px; margin: 5px 0; }
+        .currency { font-size: 48px; color: #00ff99; margin: 5px 0; font-weight: 900; text-shadow: 0 0 20px #00ff99; font-family: 'Courier New', monospace; }
+        
+        /* --- GLOBAL METER (Top Bar) --- */
+        #global-event-bar {
+            position: absolute; top: 0; left: 0; width: 100%; height: 30px; background: #111; border-bottom: 2px solid #333; z-index: 5;
+            display: flex; align-items: center; justify-content: center;
+        }
+        #global-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #ff0000, #ff00ff, #00ffff); position: absolute; left: 0; top: 0; transition: width 0.5s; opacity: 0.6; }
+        #global-text { z-index: 6; font-size: 12px; font-weight: bold; color: white; text-shadow: 1px 1px 2px black; text-transform: uppercase; letter-spacing: 2px; }
+        .global-active { animation: glow 0.5s infinite alternate; }
+        @keyframes glow { from { box-shadow: 0 0 10px #ff00ff; } to { box-shadow: 0 0 30px #00ffff; } }
+
+        /* --- CLICKER & EDGING STREAK (Local Bar) --- */
+        #clicker-btn {
+            font-size: 160px; background: none; border: none; cursor: pointer;
+            transition: transform 0.05s; filter: drop-shadow(0 0 30px #800080); z-index: 5;
+        }
+        #clicker-btn:active { transform: scale(0.9) rotate(3deg); filter: drop-shadow(0 0 50px #ff00ff); }
+        
+        #edging-bar-container { width: 80%; height: 25px; background: #222; border: 2px solid #555; border-radius: 15px; margin-top: 20px; position: relative; overflow: hidden; }
+        #edging-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #ff00ff, #00ffff); transition: width 0.1s linear; }
+        #edging-text { position: absolute; width: 100%; text-align: center; top: 3px; font-size: 11px; font-weight: bold; color: white; text-shadow: 1px 1px 2px black; letter-spacing: 1px; }
+        .pulse { animation: pulse 0.4s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+
+        /* --- PARTICLES --- */
+        .particle {
+            position: absolute; pointer-events: none; font-size: 36px; font-weight: bold;
+            animation: flyChaos 0.7s ease-out forwards; z-index: 4; opacity: 1; text-shadow: 0 0 5px rgba(255,255,255,0.5);
+        }
+        @keyframes flyChaos {
+            0% { transform: translate(0, 0) scale(0.5); opacity: 1; }
+            50% { opacity: 1; }
+            100% { transform: translate(var(--mx), var(--my)) scale(1.8) rotate(var(--mr)); opacity: 0; }
+        }
+
+        /* --- UI ELEMENTS --- */
+        .action-btn { width: 100%; padding: 12px; margin: 6px 0; background: linear-gradient(90deg, #330033, #660066); color: #fff; border: 1px solid #ff00ff; cursor: pointer; font-weight: bold; text-transform: uppercase; transition: 0.2s; }
+        .action-btn:hover { background: #ff00ff; color: #000; box-shadow: 0 0 15px #ff00ff; }
+        
+        .modal { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.95); backdrop-filter: blur(8px); }
+        .modal-content { background-color: #111; margin: 5% auto; padding: 20px; border: 2px solid #444; width: 500px; text-align: center; border-radius: 10px; box-shadow: 0 0 50px rgba(128,0,128,0.5); max-height: 80vh; overflow-y: auto; }
+        
+        .roulette-btn { padding: 15px; margin: 5px; width: 30%; border: none; font-weight: bold; cursor: pointer; font-size: 16px; color: white; border-radius: 5px; }
+        .btn-red { background: #d00; border: 2px solid #f00; }
+        .btn-black { background: #222; border: 2px solid #555; }
+        .btn-green { background: #090; border: 2px solid #0f0; }
+        .roulette-res { font-size: 40px; margin: 20px; padding: 10px; border-radius: 50%; width: 60px; height: 60px; line-height: 60px; display: inline-block; }
+
+        .shop-item { display: flex; justify-content: space-between; align-items: center; background: #1a1a1a; margin: 5px 0; padding: 10px; border: 1px solid #333; }
+        
+        #notification-area { position: fixed; top: 40px; left: 50%; transform: translateX(-50%); width: 70%; z-index: 9999; pointer-events: none; }
+        .toast { background: rgba(0,0,0,0.9); border: 2px solid #ff00ff; color: white; padding: 10px; margin-bottom: 5px; border-radius: 5px; text-align: center; font-weight: bold; box-shadow: 0 0 15px #ff00ff; animation: fadeOut 4s forwards; font-size: 14px; }
+        @keyframes fadeOut { 0% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+
+        .chat-container { flex-grow: 1; overflow-y: auto; background: #000; padding: 10px; font-size: 12px; border: 1px solid #333; margin-bottom: 10px; }
+        .chat-msg { margin-bottom: 4px; word-wrap: break-word; border-bottom: 1px solid #111; padding-bottom: 2px; }
+    </style>
+</head>
+<body>
+
+    <div id="global-event-bar">
+        <div id="global-fill"></div>
+        <div id="global-text">GLOBALNY GOON METER: 0%</div>
+    </div>
+
+    <div id="notification-area"></div>
+
+    <div id="shop-modal" class="modal">
+        <div class="modal-content" style="border-color: #00ff99;">
+            <span onclick="toggleModal('shop-modal')" style="float:right; cursor:pointer; font-size:24px;">×</span>
+            <h2 style="color: #00ff99;">💊 BLACK MARKET</h2>
+            <div id="shop-list"></div>
+        </div>
+    </div>
+
+    <div id="casino-modal" class="modal">
+        <div class="modal-content" style="border-color: gold;">
+            <span onclick="toggleModal('casino-modal')" style="float:right; cursor:pointer; font-size:24px;">×</span>
+            <h2 style="color: gold;">🎰 CASINO HUB</h2>
+            <button class="action-btn" onclick="openSlots()">SLOTY SKIBIDI (500 ml)</button>
+            <button class="action-btn" onclick="openRoulette()">SPUSTOWA RULETKA</button>
+            
+            <div id="slots-ui" style="display:none; margin-top:20px;">
+                <div style="font-size: 60px; background:#000; padding:10px; border-radius:10px;" id="slots-display">🍆 🍑 🍆</div>
+                <button class="action-btn" style="background: gold; color: black;" onclick="spinSlots()">KRĘĆ!</button>
+                <p id="slots-msg"></p>
+            </div>
+
+            <div id="roulette-ui" style="display:none; margin-top:20px;">
+                <p>Stawka:</p>
+                <input type="number" id="roulette-bet" value="1000" style="background:#222; color:white; border:1px solid #555; padding:5px;">
+                <br><br>
+                <div style="display:flex; justify-content:center;">
+                    <button class="roulette-btn btn-red" onclick="spinRoulette('red')">RED (x2)</button>
+                    <button class="roulette-btn btn-green" onclick="spinRoulette('green')">GREEN (x14)</button>
+                    <button class="roulette-btn btn-black" onclick="spinRoulette('black')">BLACK (x2)</button>
+                </div>
+                <div id="roulette-wheel"></div>
+                <p id="roulette-msg"></p>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel left-panel">
+        <h3 style="color:#fff; text-align:center;">MENU</h3>
+        <button class="action-btn" onclick="toggleModal('shop-modal')">🛒 SKLEP</button>
+        <button class="action-btn" onclick="toggleModal('casino-modal')">🎰 KASYNO</button>
+        <div style="margin-top: auto; font-size: 12px; color: #888;">
+            <p>CPS: <span id="cps-display" style="color: #00ff99;">0</span></p>
+            <p>Klik: <span id="click-display" style="color: #ff00ff;">1</span></p>
+            <p id="rank-display" style="color:cyan;">Rank: ...</p>
+        </div>
+    </div>
+
+    <div class="panel center-panel">
+        <h1>🧴 GOONER CLICKER</h1>
+        <div class="currency"><span id="score">{{ player.spuscik_points }}</span> ml</div>
+        <div>Mnożnik: <span style="color: yellow; font-weight: bold;">x<span id="multiplier">1</span></span></div>
+        <br>
+        <button id="clicker-btn" onmousedown="clickGooner(event)">🍆</button>
+        
+        <div id="edging-bar-container">
+            <div id="edging-fill"></div>
+            <div id="edging-text">EDGING STREAK</div>
+        </div>
+
+        <p id="floating-text" style="height: 30px; font-weight: bold; margin-top: 15px; font-size: 24px;"></p>
+    </div>
+
+    <div class="panel right-panel">
+        <h3>🏆 TOP 10</h3>
+        <div id="ranking-container" style="font-size: 11px; height: 150px; overflow-y: hidden;">Loading...</div>
+        <hr style="border-color: #333; width: 100%;">
+        <h3>🤬 CHAT</h3>
+        <div id="chat-display" class="chat-container">
+            {% for msg in chat_history %}
+                <div class="chat-msg"><b style="color: {{ msg.color }}">{{ msg.username }}:</b> {{ msg.message }}</div>
+            {% endfor %}
+        </div>
+        <div style="display: flex;">
+            <input type="text" id="chat-input" placeholder="..." style="flex-grow: 1; background: #222; color: white; border: none; padding: 5px;">
+            <button onclick="sendMessage()" style="background: #ff00ff; border: none; cursor: pointer; padding: 5px;">🆗</button>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA ---
+        let score = {{ player.spuscik_points }};
+        let ownedUpgradesIds = {{ owned_upgrades|tojson }};
+        const upgradesDB = {{ game_db|tojson }};
+        const clickTexts = {{ click_texts|tojson }};
+        const particleThemes = {{ particle_themes|tojson }};
+        const ranks = {{ ranks|tojson }};
+        const comboBroadcasts = {{ combo_data|tojson }};
+
+        // --- STATE ---
+        let multiplier = 1;
+        let edgingMultiplier = 1; // x2 if bar full
+        let globalBuff = 1; // x5 if global event
+        let autoClickVal = 0;
+        let clickPowerVal = 1;
+        
+        // Combo State
+        let clickCombo = 0;
+        let lastClickTime = 0;
+        
+        // Edging State
+        let edgingValue = 0;
+        
+        const socket = io();
+
+        function initGame() {
+            recalcStats();
+            setInterval(saveGame, 5000);
+            setInterval(updateRanking, 60000);
+            setInterval(autoClickLoop, 1000);
+            
+            // Edging Decay Loop (Local)
+            setInterval(() => {
+                if(edgingValue > 0) {
+                    edgingValue -= 4;
+                    if(edgingValue < 0) edgingValue = 0;
+                    updateEdgingBar();
+                }
+            }, 200);
+
+            let c = document.getElementById('chat-display');
+            c.scrollTop = c.scrollHeight;
+        }
+
+        // --- GLOBAL EVENT UPDATE ---
+        socket.on('global_event_update', data => {
+            let bar = document.getElementById('global-fill');
+            let txt = document.getElementById('global-text');
+            bar.style.width = data.progress + "%";
+            if(data.active) {
+                globalBuff = 5;
+                txt.innerText = "🔥🔥 ZBIOROWY WYTRYSK! BUFF x5! 🔥🔥";
+                bar.classList.add('global-active');
+            } else {
+                globalBuff = 1;
+                txt.innerText = `GLOBALNY GOON METER: ${Math.floor(data.progress)}%`;
+                bar.classList.remove('global-active');
+            }
+            updateTotalMultiplier();
+        });
+
+        // --- CLICK LOGIC (HEART OF THE GAME) ---
+        function clickGooner(event) {
+            let now = Date.now();
+            
+            // 1. Combo Logic
+            if (now - lastClickTime < 1000) clickCombo++;
+            else clickCombo = 0;
+            lastClickTime = now;
+            if (comboBroadcasts[clickCombo]) socket.emit('combo_alert', {count: clickCombo});
+
+            // 2. Edging Streak Logic (Restore)
+            edgingValue += 8;
+            if(edgingValue >= 100) edgingValue = 100;
+            if(edgingValue > 90 && edgingMultiplier === 1) {
+                edgingMultiplier = 2; // Bonus x2
+                document.getElementById('edging-bar-container').classList.add('pulse');
+                document.getElementById('edging-text').innerText = "🔥 CUMBO MODE x2! 🔥";
+            }
+            updateEdgingBar();
+
+            // 3. Send Signal to Global Meter
+            socket.emit('click_beat');
+
+            // 4. Calculate Points
+            let gain = clickPowerVal * multiplier * edgingMultiplier * globalBuff;
+            addScore(gain);
+            
+            // 5. Visuals
+            const txtArr = getContent(clickTexts);
+            const float = document.getElementById('floating-text');
+            float.innerText = txtArr[Math.floor(Math.random()*txtArr.length)];
+            float.style.color = randomColor();
+            spawnParticles(event.clientX, event.clientY);
+            
+            if(Math.random() > 0.95) updateRank();
+        }
+
+        function updateEdgingBar() {
+            document.getElementById('edging-fill').style.width = edgingValue + "%";
+            if(edgingValue < 80 && edgingMultiplier === 2) {
+                edgingMultiplier = 1;
+                document.getElementById('edging-bar-container').classList.remove('pulse');
+                document.getElementById('edging-text').innerText = "EDGING STREAK";
+            }
+            updateTotalMultiplier();
+        }
+
+        function updateTotalMultiplier() {
+            document.getElementById('multiplier').innerText = (multiplier * edgingMultiplier * globalBuff);
+        }
+
+        function autoClickLoop() {
+            if(autoClickVal > 0) addScore(autoClickVal * multiplier * edgingMultiplier * globalBuff);
+        }
+
+        function addScore(amt) {
+            score += amt;
+            document.getElementById('score').innerText = Math.floor(score);
+        }
+
+        function spawnParticles(x, y) {
+            let emojis = getContent(particleThemes);
+            for(let i=0; i<4; i++) {
+                let p = document.createElement('div');
+                p.innerText = emojis[Math.floor(Math.random()*emojis.length)];
+                p.className = 'particle';
+                let mx = (Math.random()-0.5)*300 + 'px';
+                let my = (Math.random()*-200-50) + 'px';
+                let mr = (Math.random()*360) + 'deg';
+                p.style.setProperty('--mx', mx); p.style.setProperty('--my', my); p.style.setProperty('--mr', mr);
+                p.style.left = (x-20)+'px'; p.style.top = (y-20)+'px';
+                document.body.appendChild(p);
+                setTimeout(()=>p.remove(), 700);
+            }
+        }
+
+        function getContent(dict) {
+            let keys = Object.keys(dict).map(Number).sort((a,b)=>a-b);
+            let chosen = keys[0];
+            for(let k of keys) { if(score >= k) chosen = k; }
+            return dict[chosen];
+        }
+
+        function updateRank() { document.getElementById('rank-display').innerText = "Rank: " + getContent(ranks); }
+        function randomColor() { return '#' + Math.floor(Math.random()*16777215).toString(16); }
+
+        // --- SHOP ---
+        function recalcStats() {
+            autoClickVal = 0; clickPowerVal = 1;
+            upgradesDB.forEach(u => {
+                if(ownedUpgradesIds.includes(u.id)) {
+                    if(u.type==='auto') autoClickVal+=u.val; else clickPowerVal+=u.val;
+                }
+            });
+            document.getElementById('cps-display').innerText = autoClickVal;
+            document.getElementById('click-display').innerText = clickPowerVal;
+        }
+
+        function renderShop() {
+            const list = document.getElementById('shop-list');
+            list.innerHTML = "";
+            let lastIdx = -1;
+            upgradesDB.forEach((u, i) => { if(ownedUpgradesIds.includes(u.id)) lastIdx = i; });
+            upgradesDB.forEach((u, i) => {
+                let div = document.createElement('div');
+                div.className = 'shop-item';
+                if(i > lastIdx+3) {
+                    div.innerHTML = `<div style="filter:blur(5px);">???</div>`;
+                } else {
+                    let owned = ownedUpgradesIds.includes(u.id);
+                    div.style.opacity = owned ? 0.5 : 1;
+                    div.innerHTML = `
+                        <div style="text-align:left; border-bottom:1px solid #333; padding:5px;">
+                            <b style="color:#ff00ff">${u.name}</b> (${u.type==='auto'?'⏳':'⚡'})<br>
+                            <small>${u.desc}</small><br>
+                            <span style="color:#00ff99">+${u.val}</span>
+                        </div>
+                        <div>${owned ? "✅" : `<button onclick="buy(${u.id})" style="background:#00ff99; border:none; padding:5px; cursor:pointer;">${u.cost}</button>`}</div>
+                    `;
+                }
+                list.appendChild(div);
+            });
+        }
+        function buy(id) {
+            let u = upgradesDB.find(x=>x.id===id);
+            if(score>=u.cost) { score-=u.cost; ownedUpgradesIds.push(id); recalcStats(); renderShop(); addScore(0); }
+        }
+
+        // --- CASINO ---
+        function toggleModal(id) {
+            let m = document.getElementById(id);
+            m.style.display = m.style.display==="block"?"none":"block";
+            if(id==='shop-modal' && m.style.display==="block") renderShop();
+        }
+        function openSlots() { document.getElementById('slots-ui').style.display='block'; document.getElementById('roulette-ui').style.display='none'; }
+        function openRoulette() { document.getElementById('slots-ui').style.display='none'; document.getElementById('roulette-ui').style.display='block'; }
+
+        function spinSlots() {
+            if(score<500) return; score-=500;
+            let res = [0,0,0].map(()=>["🍆","🍑","💦","🤡","💩","7️⃣"][Math.floor(Math.random()*6)]);
+            document.getElementById('slots-display').innerText = res.join(" ");
+            let msg = document.getElementById('slots-msg');
+            if(res[0]===res[1] && res[1]===res[2]) {
+                if(res[0]==="💩") { socket.emit('casino_play', {game:'slots', type:'loss'}); score=0; msg.innerText="PRZEGRANKO!"; }
+                else if(res[0]==="🤡") { socket.emit('casino_play', {game:'slots', type:'nerf'}); multiplier=0.5; setTimeout(()=>multiplier=1,30000); msg.innerText="NERF!"; }
+                else { socket.emit('casino_play', {game:'slots', type:'jackpot', amount:50000}); score+=50000; msg.innerText="JACKPOT!"; }
+            } else msg.innerText = "Pusto.";
+            addScore(0);
+        }
+
+        function spinRoulette(color) {
+            let bet = parseInt(document.getElementById('roulette-bet').value);
+            if(score < bet || bet <= 0) { alert("Brak hajsu!"); return; }
+            score -= bet; addScore(0);
+            socket.emit('casino_play', {game: 'roulette', bet: bet, color: color});
+        }
+        socket.on('roulette_result', data => {
+            let wheel = document.getElementById('roulette-wheel');
+            let c = data.color === 'green' ? '#0f0' : (data.color === 'red' ? '#f00' : '#222');
+            wheel.innerHTML = `<div class="roulette-res" style="background:${c}; color:white;">${data.roll}</div>`;
+            if(data.win > 0) { document.getElementById('roulette-msg').innerHTML = `<b style="color:#0f0">WYGRAŁEŚ ${data.win} ml!</b>`; score += data.win; }
+            else { document.getElementById('roulette-msg').innerHTML = `<b style="color:#f00">WTOPA!</b>`; }
+            addScore(0);
+        });
+
+        // --- NETWORK ---
+        socket.on('message', d => { let c=document.getElementById('chat-display'); c.innerHTML+=`<div class="chat-msg"><b style="color:${d.color}">${d.user}:</b> ${d.msg}</div>`; c.scrollTop=c.scrollHeight; });
+        socket.on('global_notification', d => {
+            let t = document.createElement('div'); t.className='toast'; t.innerText=d.message;
+            if(d.type==='loss') t.style.borderColor='red';
+            if(d.type==='jackpot') t.style.borderColor='gold';
+            document.getElementById('notification-area').appendChild(t); setTimeout(()=>t.remove(), 4000);
+        });
+        function sendMessage() { let i=document.getElementById('chat-input'); if(i.value.trim()){socket.send(i.value); i.value='';} }
+        function saveGame() { fetch('/save_progress', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({points:score, upgrades:ownedUpgradesIds})}); }
+        function updateRanking() { fetch('/api/ranking').then(r=>r.json()).then(d=>{let h='<ol>';d.forEach(p=>h+=`<li>${p.username}: ${p.points}</li>`);h+='</ol>';document.getElementById('ranking-container').innerHTML=h;}); }
+
+        initGame();
+    </script>
+</body>
+</html>
